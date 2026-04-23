@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Winclap Radar</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@400;500&family=Syne:wght@400;500;700&display=swap');
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#080808;--s1:#111;--s2:#1a1a1a;--accent:#c8ff00;--white:#f0ede6;--muted:#555;--border:#1e1e1e}
+body{background:var(--bg);color:var(--white);font-family:'Syne',sans-serif;min-height:100vh;display:flex;align-items:flex-start;justify-content:center;padding:4rem 1.5rem}
+.wrap{width:100%;max-width:760px}
+.logo{font-family:'DM Serif Display',serif;font-size:1rem;color:var(--muted);margin-bottom:3rem}
+.logo em{color:var(--accent);font-style:italic}
+h1{font-family:'DM Serif Display',serif;font-size:clamp(2rem,5vw,3rem);font-weight:400;line-height:1.1;margin-bottom:2rem}
+h1 em{color:var(--accent);font-style:italic}
+.input-row{display:flex;gap:10px;margin-bottom:1.5rem}
+.input-row input{flex:1;background:var(--s1);border:1px solid var(--border);color:var(--white);font-family:'Syne',sans-serif;font-size:1.1rem;padding:16px 20px;border-radius:6px;outline:none;transition:border-color .2s}
+.input-row input:focus{border-color:var(--accent)}
+.input-row input::placeholder{color:#252525}
+.input-row button{padding:16px 28px;background:var(--accent);color:#000;font-family:'Syne',sans-serif;font-size:.9rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;border:none;border-radius:6px;cursor:pointer;white-space:nowrap;transition:opacity .2s;flex-shrink:0}
+.input-row button:hover{opacity:.88}
+.input-row button:disabled{opacity:.3;cursor:not-allowed}
+.status{display:none;align-items:center;gap:10px;font-family:'DM Mono',monospace;font-size:.75rem;color:var(--muted);letter-spacing:.05em;margin-bottom:1.5rem}
+.status.show{display:flex}
+.spinner{width:14px;height:14px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.result{display:none;animation:up .5s ease}
+.result.show{display:block}
+@keyframes up{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+.result-header{margin-bottom:1.5rem;padding-bottom:1.5rem;border-bottom:1px solid var(--border)}
+.result-empresa{font-family:'DM Serif Display',serif;font-size:1.8rem;font-weight:400;margin-bottom:4px}
+.result-empresa em{color:var(--accent);font-style:italic}
+.result-date{font-family:'DM Mono',monospace;font-size:.65rem;color:var(--muted);letter-spacing:.08em}
+.slack-status{font-family:'DM Mono',monospace;font-size:.65rem;margin-top:6px}
+.slack-status.ok{color:var(--accent)}
+.slack-status.err{color:#ff6b6b}
+.scores{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:1.5rem}
+.sc{background:var(--s1);border:1px solid var(--border);border-radius:6px;padding:12px 14px}
+.sc.main{border-color:#2a2a2a;background:var(--s2)}
+.sc-label{font-family:'DM Mono',monospace;font-size:.6rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+.sc-bar{height:3px;background:var(--border);border-radius:2px;overflow:hidden;margin-bottom:6px}
+.sc-fill{height:100%;border-radius:2px}
+.sc-val{font-family:'DM Mono',monospace;font-size:.95rem;font-weight:500}
+.secs{display:grid;gap:1px;background:var(--border);border:1px solid var(--border);border-radius:6px;overflow:hidden;margin-bottom:1rem}
+.sec{background:var(--s1);padding:1.2rem 1.5rem}
+.sec-lbl{font-family:'DM Mono',monospace;font-size:.62rem;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);margin-bottom:8px}
+.sec-body{font-size:.88rem;line-height:1.85;color:#b0aca4;white-space:pre-wrap}
+.actions{display:flex;gap:8px}
+.btn-sec{padding:8px 18px;background:transparent;border:1px solid var(--border);color:var(--muted);font-family:'DM Mono',monospace;font-size:.68rem;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;border-radius:4px;transition:all .2s}
+.btn-sec:hover{border-color:#333;color:var(--white)}
+.history{margin-top:2rem;border-top:1px solid var(--border);padding-top:1.5rem;display:none}
+.history-lbl{font-family:'DM Mono',monospace;font-size:.62rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:.8rem}
+.history-chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-family:'DM Mono',monospace;font-size:.72rem;padding:5px 14px;background:var(--s1);border:1px solid var(--border);border-radius:3px;cursor:pointer;color:var(--muted);transition:all .15s}
+.chip:hover{color:var(--white);border-color:#333}
+@media(max-width:600px){.scores{grid-template-columns:1fr 1fr}.input-row{flex-direction:column}.input-row button{width:100%}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="logo">Win<em>clap</em> WinSpector</div>
+  <h1>Qual empresa<br>você quer <em>analisar?</em></h1>
+
+  <div class="input-row">
+    <input type="text" id="empresa" placeholder="Ex: Nubank, Rappi, iFood, Hotmart..." />
+    <button id="btn" onclick="analisar()">Analisar →</button>
+  </div>
+
+  <div class="status" id="status">
+    <div class="spinner"></div>
+    <span id="status-txt">Analisando...</span>
+  </div>
+
+  <div class="result" id="result">
+    <div class="result-header">
+      <div class="result-empresa">Diagnóstico — <em id="r-empresa"></em></div>
+      <div class="result-date" id="r-date"></div>
+      <div class="slack-status" id="slack-status"></div>
+    </div>
+    <div class="scores" id="scores"></div>
+    <div class="secs" id="secs"></div>
+    <div class="actions">
+      <button class="btn-sec" onclick="copiar()">Copiar</button>
+      <button class="btn-sec" onclick="limpar()">Nova busca</button>
+    </div>
+  </div>
+
+  <div class="history" id="history">
+    <div class="history-lbl">Recentes</div>
+    <div class="history-chips" id="chips"></div>
+  </div>
+</div>
+
+<script>
+const API_KEY = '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';
+const SLACK_WEBHOOK = 'https://hooks.slack.com/services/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';
+
+let historico = [];
+let lastText = '';
+let si;
+
+const msgs = [
+  'Buscando sinais de mercado...','Analisando perfil de growth...',
+  'Identificando decisores...','Cruzando com soluções Winclap...',
+  'Montando diagnóstico...'
+];
+
+function startSpin() {
+  let i = 0;
+  document.getElementById('status-txt').textContent = msgs[0];
+  si = setInterval(() => { i=(i+1)%msgs.length; document.getElementById('status-txt').textContent=msgs[i]; }, 2500);
+}
+function stopSpin() { clearInterval(si); }
+
+async function analisar(override) {
+  const nome = override || document.getElementById('empresa').value.trim();
+  if (!nome) return;
+
+  document.getElementById('empresa').value = nome;
+  document.getElementById('btn').disabled = true;
+  document.getElementById('result').classList.remove('show');
+  document.getElementById('slack-status').textContent = '';
+  document.getElementById('slack-status').className = 'slack-status';
+  document.getElementById('status').classList.add('show');
+  startSpin();
+
+  const prompt = `Você é um especialista em inteligência comercial da Winclap — empresa de Growth Transformation com cinco pilares: Studio (criadores + IA), Paid Media (Meta, TikTok, Google, programático), Owned Media (email, WhatsApp, SMS, push), Data (MMPs, CDPs, LTV, churn) e Consulting (estratégia de growth).
+
+Analise a empresa "${nome}" como potencial cliente da Winclap. Use seu conhecimento sobre a empresa. Se não souber algo com certeza, infira com base no setor e porte — mas sinalize quando for inferência.
+
+GERE EXATAMENTE nas seções abaixo:
+
+## PERFIL DE GROWTH
+3 frases. Modelo de negócio, como cresce, papel do marketing digital. Inclua escala estimada se souber.
+
+## SINAIS DE MERCADO
+3 sinais concretos que indicam momento de investimento em growth: captação, expansão, lançamento, crescimento, mudança de liderança. Seja específico com datas/contexto se souber.
+
+## MOMENTO DE ABORDAGEM
+Classificação na primeira linha: ALTO / MÉDIO / BAIXO. Depois 2-3 frases explicando se a janela está aberta agora e por quê.
+
+## PERFIL DO DECISOR
+Cargo e nome público do CMO/VP Growth/Head de Aquisição se souber. O que esse perfil valoriza numa parceria. Como chegar nessa pessoa.
+
+## ÂNGULO DE ENTRADA WINCLAP
+A primeira conversa a ter. Uma frase de abertura concreta que demonstre conhecimento do negócio deles e conecte com uma solução Winclap específica.
+
+## SCORES
+SCORE_ICP: [0-100]
+SCORE_MOMENTO: [0-100]
+SCORE_DECISOR: [0-100]`;
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-api-key': API_KEY,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify({
+        model: 'claude-haiku-4-5-20251001',
+        max_tokens: 1200,
+        messages: [{ role: 'user', content: prompt }]
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error?.message || 'Erro na API');
+    lastText = data.content[0].text;
+    render(nome, lastText);
+    addHistorico(nome);
+    enviarSlack(nome, lastText);
+  } catch(err) {
+    stopSpin();
+    document.getElementById('status').classList.remove('show');
+    document.getElementById('btn').disabled = false;
+    alert('Erro: ' + err.message);
+  }
+}
+
+function score(text, key) {
+  const m = text.match(new RegExp(key + ':\\s*(\\d+)'));
+  return m ? Math.min(100, Math.max(0, parseInt(m[1]))) : 70;
+}
+
+function cor(v) { return v >= 70 ? '#c8ff00' : v >= 40 ? '#00ffc8' : '#ff6b6b'; }
+
+function render(nome, text) {
+  stopSpin();
+  document.getElementById('status').classList.remove('show');
+  document.getElementById('btn').disabled = false;
+  document.getElementById('r-empresa').textContent = nome;
+  document.getElementById('r-date').textContent =
+    new Date().toLocaleDateString('pt-BR',{day:'2-digit',month:'short',year:'numeric'});
+
+  const icp = score(text,'SCORE_ICP');
+  const mom = score(text,'SCORE_MOMENTO');
+  const dec = score(text,'SCORE_DECISOR');
+  const ger = Math.round((icp+mom+dec)/3);
+
+  document.getElementById('scores').innerHTML = [
+    ['Fit de perfil', icp],
+    ['Momento', mom],
+    ['Decisor', dec],
+    ['Score geral', ger, true]
+  ].map(([l,v,m]) => `
+    <div class="sc${m?' main':''}">
+      <div class="sc-label">${l}</div>
+      <div class="sc-bar"><div class="sc-fill" style="width:${v}%;background:${cor(v)}"></div></div>
+      <div class="sc-val" style="color:${cor(v)}">${v}</div>
+    </div>
+  `).join('');
+
+  const secs = [
+    ['PERFIL DE GROWTH','Perfil de growth'],
+    ['SINAIS DE MERCADO','Sinais de mercado'],
+    ['MOMENTO DE ABORDAGEM','Momento de abordagem'],
+    ['PERFIL DO DECISOR','Perfil do decisor'],
+    ['ÂNGULO DE ENTRADA WINCLAP','Ângulo de entrada']
+  ];
+
+  document.getElementById('secs').innerHTML = secs.map(([key,lbl],i) => {
+    const re = new RegExp(`##\\s*${key}([\\s\\S]*?)(?=##|$)`,'i');
+    const m = text.match(re);
+    const body = m ? m[1].replace(/SCORE_\w+:\s*\d+/g,'').trim() : '—';
+    return `<div class="sec"><div class="sec-lbl">${String(i+1).padStart(2,'0')} — ${lbl}</div><div class="sec-body">${body}</div></div>`;
+  }).join('');
+
+  document.getElementById('result').classList.add('show');
+  document.getElementById('result').scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+async function enviarSlack(nome, texto) {
+  const statusEl = document.getElementById('slack-status');
+  statusEl.textContent = 'Enviando para Slack...';
+
+  const icp = score(texto, 'SCORE_ICP');
+  const mom = score(texto, 'SCORE_MOMENTO');
+  const dec = score(texto, 'SCORE_DECISOR');
+  const ger = Math.round((icp + mom + dec) / 3);
+  const data = new Date().toLocaleDateString('pt-BR', {day:'2-digit', month:'short', year:'numeric'});
+
+  try {
+    await fetch('https://slack.com/api/chat.postMessage', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'authorization': 'Bearer SEU_TOKEN_OAUTH_AQUI'
+      },
+      body: JSON.stringify({
+        channel: 'Tinoco',
+        text: `*Winclap WinSpector — ${nome}* · ${data}\n\n*Scores:* Fit ${icp} · Momento ${mom} · Decisor ${dec} · Geral *${ger}*\n\n${texto.substring(0, 2900)}`
+      })
+    });
+    statusEl.textContent = '✓ Enviado para o Slack';
+    statusEl.className = 'slack-status ok';
+  } catch(err) {
+    statusEl.textContent = '✗ Falha ao enviar para o Slack';
+    statusEl.className = 'slack-status err';
+  }
+}
+
+function addHistorico(nome) {
+  if (!historico.includes(nome)) { historico.unshift(nome); if(historico.length>8) historico.pop(); }
+  document.getElementById('history').style.display = 'block';
+  document.getElementById('chips').innerHTML = historico.map(n =>
+    `<span class="chip" onclick="analisar('${n}')">${n}</span>`
+  ).join('');
+}
+
+function copiar() {
+  navigator.clipboard.writeText(lastText).then(() => {
+    const b = event.target; b.textContent='Copiado!';
+    setTimeout(()=>b.textContent='Copiar',2000);
+  });
+}
+
+function limpar() {
+  document.getElementById('empresa').value = '';
+  document.getElementById('result').classList.remove('show');
+  document.getElementById('empresa').focus();
+}
+
+document.getElementById('empresa').addEventListener('keydown', e => {
+  if (e.key === 'Enter') analisar();
+});
+</script>
+</body>
+</html>
